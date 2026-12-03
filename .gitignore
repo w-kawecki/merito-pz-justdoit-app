@@ -1,13 +1,34 @@
+# Zaleznosci i buildy
+node_modules/
 **/node_modules/
-**/.terraform/*
+dist/
+**/dist/
+build/
+
+# Zmienne srodowiskowe i sekrety (dozwolone wylacznie .env.example)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Pliki tymczasowe, logi i artefakty lokalne
+*.log
+*.tmp
+*.bak
+*.zip
+.DS_Store
+Thumbs.db
+
+# Terraform
+**/.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
-.env
-**/.env
-**/.env.local
-**/.env.*.local
-# Blok 11 - Testy E2E i raporty Playwright
-tests/node_modules/
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
+# Testy E2E i raporty Playwright
 tests/playwright-report/
 tests/test-results/
