@@ -1,200 +1,217 @@
-# Just do it!
-Aplikacja do zarządzania zadaniami w stylu „To-Do”. Umożliwia zalogowanym użytkownikom na przeglądanie, tworzenie, zarządzanie i usuwanie swoich zadań. Oparta na architekturze 3-tier, zaprojektowana do wdrożenia w chmurze Azure.
+# JustDoIt — Cloud-Native Task Manager (Microsoft Azure)
 
-## Wykorzystane technologie
-- Cloud - Microsoft Azure
-- IaC - Terraform
-- Frontend - React + Vite
-- Backend - Node.js + Express
-- DB - PostgreSQL
-- Konteneryzacja - Docker + Nginx
+[![CD - Automated Cloud Deployment](https://github.com/w-kawecki/merito-pz-justdoit-app/actions/workflows/deploy.yml/badge.svg)](https://github.com/w-kawecki/merito-pz-justdoit-app/actions/workflows/deploy.yml)
+![Release](https://img.shields.io/badge/release-v1.0.0--rc1-blue)
+![Cloud](https://img.shields.io/badge/cloud-Microsoft%20Azure%20(italynorth)-0078D4)
+![Node.js](https://img.shields.io/badge/Node.js-22%20LTS-339933)
+![IaC](https://img.shields.io/badge/IaC-Terraform-7B42BC)
 
-## Struktura repozytorium
-- `/backend` - Logika aplikacji oraz REST API (Node.js/Express)
-- `/config` - Pliki konfiguracyjne
-  - `/config/terraform` - Infrastruktura jako kod (Terraform)
-- `/docs` - Dokumentacja techniczna i schematy
-- `/frontend` - Aplikacja warstwy dostępowej (React + Vite)
+**Live URL (Aplikacja Web HTTPS):** https://app-justdoit-web-96157.azurewebsites.net  
+**API Healthcheck (HTTPS):** https://app-justdoit-api-96157.azurewebsites.net/health
 
-## Schemat Architektury
-![Schemat Architektury](./docs/schemat.png)
+---
 
-## Uruchomienie lokalne (Frontend)
-1. Przejdź do katalogu warstwy webowej i skopiuj plik zmiennych środowiskowych:
-   ```bash
-   cd frontend
-   cp .env.example .env
-2. Zainstaluj zależności i uruchom serwer deweloperski:
-    ```bash
-    npm install
-    npm run dev
-3. Alternatywne uruchomienie w kontenerze Docker (Nginx):
-    ```bash
-    docker build -t justdoit-frontend .
-    docker run --rm -p 3000:80 justdoit-frontend
+## 1. Opis projektu, autorzy i role
 
-## Dokumentacja REST API (`/api/tasks`)
+**JustDoIt** to wielowarstwowa aplikacja webowa (3-tier) typu *Task Manager* zaprojektowana i wdrożona jako aplikacja cloud-native w chmurze **Microsoft Azure** w ramach przedmiotu *Projekt zespołowy: Aplikacja w wybranej chmurze publicznej* (Uniwersytet WSB Merito we Wrocławiu).
 
-| Metoda HTTP | Ścieżka (Endpoint) | Opis operacji | Kody odpowiedzi HTTP |
+**Cel biznesowy:** Dostarczenie niezawodnego, bezpiecznego narzędzia do zarządzania zadaniami z pełną izolacją sieciową warstwy danych, automatycznymi testami jakościowymi (API + E2E) oraz kontrolą kosztów chmury (FinOps).
+
+### Zespół projektowy i podział ról
+| Imię i nazwisko | Nr albumu | Rola w projekcie | Zakres odpowiedzialności |
 | :--- | :--- | :--- | :--- |
-| GET | `/api/health` | Weryfikacja statusu serwera aplikacyjnego | 200 OK |
-| GET | `/api/tasks` | Pobranie pełnej listy zadań z bazy danych | 200 OK, 500 Internal Server Error |
-| GET | `/api/tasks/:id` | Pobranie szczegółów pojedynczego zadania | 200 OK, 400 Bad Request, 404 Not Found |
-| POST | `/api/tasks` | Utworzenie nowego zadania po walidacji danych | 201 Created, 400 Bad Request, 500 Internal Server Error |
-| PUT | `/api/tasks/:id` | Aktualizacja istniejącego zadania | 200 OK, 400 Bad Request, 404 Not Found |
-| DELETE | `/api/tasks/:id` | Usunięcie zadania o podanym identyfikatorze | 200 OK, 400 Bad Request, 404 Not Found |
+| **Władysław Kawecki** | `96157` | **Project Manager (PM) / Cloud & DevOps Engineer / Full-Stack Developer** | Zarządzanie tablicą GitHub Projects (Kanban), architektura 3-tier i IaC (Terraform), hardening sieciowy (NSG/TLS/OIDC), implementacja Frontend & Backend, konfiguracja CI/CD, testy Supertest/Playwright, monitoring i FinOps |
 
-### Przykładowe żądanie (POST /api/tasks oraz PUT /api/tasks/:id)
-```json
-{
-  "title": "Integracja frontendu z REST API",
-  "category": "Frontend",
-  "priority": "Wysoki",
-  "status": "W trakcie",
-  "dueDate": "2026-10-30"
-}
+---
+
+## 2. Stos technologiczny
+
+| Warstwa | Technologia | Rola w architekturze |
+| :--- | :--- | :--- |
+| **Frontend (Web)** | React + Vite + Node.js (`server.mjs`) + `edge-guard.js` | Interfejs użytkownika SPA, walidacja po stronie klienta, obsługa trybu offline i awarii `5xx` |
+| **Backend (App)** | Node.js 22 LTS + Express.js | REST API (`/api/tasks`, `/health`), walidacja danych, nagłówki bezpieczeństwa, logowanie JSON |
+| **Baza danych (DB)** | Azure Database for PostgreSQL Flexible Server 16 (`GP_Standard_D2ads_v5`) | Trwałe przechowywanie zadań w izolowanej podsieci prywatnej bez dostępu publicznego |
+| **Infrastruktura (IaC)** | Terraform (`azurerm ~> 4.0`) | Pełna definicja VNet, 3 podsieci, NSG, Private DNS, App Service Plan (`B1`) i usług monitoringu |
+| **CI/CD i Bezpieczeństwo** | GitHub Actions, OIDC, TruffleHog, Trivy | Automatyczne skanowanie sekretów i podatności, bezhasłowe wdrażanie do Azure |
+| **Testy jakościowe** | Vitest + Supertest, Playwright (Chromium Headless) | Testy integracyjne REST API, testy regresji edge cases oraz automatyczne testy E2E UI |
+| **Observability & FinOps** | Azure Log Analytics, Application Insights, Cost Management Budgets | Centralne logi KQL, dashboard metryk HTTP/Latency/CPU/RAM, alert budżetowy `$10.00` |
+
+---
+
+## 3. Architektura systemu (Mermaid.js)
+
+System wykorzystuje izolowaną sieć wirtualną **`vnet-justdoit`** w regionie **`italynorth`** podzieloną na 3 dedykowane podsieci z przypisanymi grupami bezpieczeństwa sieciowego (**NSG**) oraz wymuszonym szyfrowaniem **HTTPS / TLS 1.2**.
+
+```mermaid
+graph TD
+    Client["Użytkownik / Przeglądarka"] -->|"HTTPS / 443 (TLS 1.2)"| Web["App Service Web (Frontend SPA)<br/>app-justdoit-web-96157"]
+    Client -->|"HTTPS / 443 (CORS + JSON)"| App["App Service API (Node.js 22 LTS)<br/>app-justdoit-api-96157"]
+    GitHub["GitHub Actions CI/CD<br/>(OIDC + Supertest + Playwright)"] -->|"ZipDeploy (HTTPS)"| Web
+    GitHub -->|"ZipDeploy + Healthcheck"| App
+
+    subgraph AzureVNet["Azure VNet: vnet-justdoit (italynorth)"]
+        subgraph PublicSubnet["Podsieć Publiczna: snet-public-web"]
+            Web
+        end
+
+        subgraph PrivateAppSubnet["Podsieć Prywatna: snet-private-app (VNet Integration)"]
+            App
+        end
+
+        subgraph PrivateDBSubnet["Podsieć Prywatna: snet-private-db (No Public Access)"]
+            DB[("PostgreSQL 16 Flexible Server<br/>psql-justdoit-prod2 :5432")]
+            PDNS["Private DNS Zone<br/>justdoit.postgres.database.azure.com"]
+        end
+    end
+
+    subgraph Observability["Monitoring & FinOps"]
+        Logs["Log Analytics Workspace<br/>law-justdoit-prod"]
+        AppInsights["Application Insights<br/>appi-justdoit-prod"]
+        Budget["Azure Cost Management<br/>Budget $10.00 (50% / 80% / 100%)"]
+    end
+
+    subgraph Security["Reguły Sieciowe (NSG)"]
+        NSG1["nsg-web: Allow 80/443, Deny 22/3389"]
+        NSG2["nsg-app: Allow 8080 z Web, Deny All"]
+        NSG3["nsg-db: Allow 5432 wyłącznie z App"]
+    end
+
+    App -->|"TCP / 5432 (SSL + Private DNS)"| DB
+    DB -.->|"DNS Resolution"| PDNS
+    App -->|"Console & HTTP Logs"| Logs
+    DB -->|"PostgreSQLLogs"| Logs
+    App -->|"Telemetria & Latency"| AppInsights
+
+    Web --- NSG1
+    App --- NSG2
+    DB --- NSG3
 ```
 
-### Przykładowa odpowiedź (201 Created oraz 200 OK)
-```json
-{
-  "id": 5,
-  "title": "Integracja frontendu z REST API",
-  "category": "Frontend",
-  "priority": "Wysoki",
-  "status": "W trakcie",
-  "dueDate": "2026-10-30"
-}
-```
+---
 
-## Instrukcja uruchomienia lokalnego
+## 4. Specyfikacja REST API
 
-### 1. Baza danych (PostgreSQL w Dockerze)
+Wszystkie produkcyjne wywołania API odbywają się wyłącznie po **HTTPS (TLS 1.2+)** w formacie `application/json`. Dostęp z przeglądarki jest ograniczony polityką **CORS** (`CORS_ORIGIN`) wyłącznie do domeny warstwy Web (`https://app-justdoit-web-96157.azurewebsites.net`).
+
+### Autoryzacja i wymagania protokołu HTTP
+* **Autoryzacja:** W wersji `v1.0.0-rc1` endpointy aplikacji są otwarte dla warstwy Web (uwierzytelnianie użytkowników OAuth zaplanowano w backlogu `v2.0`); dostęp administracyjny i wdrożeniowy do chmury chroniony jest przez **Azure Managed Identity + GitHub OIDC** (brak statycznych kluczy).
+* **Wymagane nagłówki dla `POST` / `PUT` / `PATCH`:** `Content-Type: application/json`.
+* **Walidacja danych:** Pole `title` jest wymagane, niepuste, maksymalnie `120` znaków, bez znaczników HTML (`<script>` itp.); limit payloadu wynosi `50kb`.
+
+### Tabela punktów końcowych
+| Metoda | Endpoint | Wymagane parametry / Body | Autoryzacja / Dostęp | Opis | Kody statusu HTTP |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Brak | Publiczny (Azure Health Probe) | Weryfikacja żywotności API i połączenia z bazą PostgreSQL (`SELECT 1`) | `200 OK`, `500 Internal Server Error` |
+| `GET` | `/api/health` | Brak | Publiczny (alias `/health`) | Alias diagnostyczny dla starszych integracji i skryptów | `200 OK`, `500 Internal Server Error` |
+| `GET` | `/api/tasks` | Brak | CORS (`CORS_ORIGIN`) | Pobranie pełnej listy zadań z bazy PostgreSQL | `200 OK`, `503 Service Unavailable` |
+| `POST` | `/api/tasks` | JSON: `title` (wymagane, 1–120 znaków), opcjonalnie: `category`, `priority`, `status`, `due_date` | CORS (`CORS_ORIGIN`) | Utworzenie nowego zadania po walidacji payloadu | `201 Created`, `400 Bad Request`, `503 Service Unavailable` |
+| `PUT` / `PATCH` | `/api/tasks/:id` | Parametr ścieżki `:id` (int) + JSON z aktualizowanymi polami | CORS (`CORS_ORIGIN`) | Aktualizacja istniejącego zadania (np. zmiana statusu wykonania) | `200 OK`, `400 Bad Request`, `404 Not Found` |
+| `DELETE` | `/api/tasks/:id` | Parametr ścieżki `:id` (int) | CORS (`CORS_ORIGIN`) | Trwałe usunięcie wybranego zadania z bazy danych | `200 OK` / `204 No Content`, `404 Not Found` |
+| `*` | `/api/*` | — | — | Obsługa nieistniejących ścieżek API | `404 Not Found` |
+
+---
+
+## 5. Quick Start (Uruchomienie lokalne w < 5 minut)
+
+### Wymagania wstępne
+* **Node.js 22 LTS** oraz **npm**
+* Działająca lokalna instancja **PostgreSQL 16** (lub kontener Docker)
+
+### Kroki uruchomienia
+
 ```bash
-docker run -d \
-  --name justdoit-postgres \
-  -e POSTGRES_USER=justdoit_user \
-  -e POSTGRES_PASSWORD=justdoit_secret_pass \
-  -e POSTGRES_DB=justdoit \
-  -p 5432:5432 \
-  postgres:16-alpine
-```
+# 1. Klonowanie repozytorium
+git clone https://github.com/w-kawecki/merito-pz-justdoit-app.git
+cd merito-pz-justdoit-app
 
-### 2. Warstwa Backend (`/backend`)
-```bash
-cd backend
+# 2. Konfiguracja zmiennych srodowiskowych na podstawie szablonu
 cp .env.example .env
-npm install
-npm start
-```
-Serwer REST API uruchamia się domyślnie pod adresem `http://localhost:8080`.
+# Uzupelnij DATABASE_URL / DB_PASS w pliku .env (oraz backend/.env jesli uruchamiasz z podkatalogu)
 
-### 3. Warstwa Frontend (`/frontend`)
+# 3. Uruchomienie lokalnej bazy PostgreSQL (jesli nie masz zainstalowanej lokalnie)
+docker run -d --name justdoit-pg \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=your_secure_password_here \
+  -e POSTGRES_DB=justdoit \
+  -p 5432:5432 postgres:16
+
+# 4. Instalacja zaleznosci i uruchomienie Backendu (port 8080)
+cd backend
+npm install
+cp ../.env .env
+npm run dev
+```
+
+W drugim oknie terminala uruchom warstwę **Frontend (port 5173)**:
+
 ```bash
 cd frontend
-cp .env.example .env
 npm install
 npm run dev
 ```
-Interfejs użytkownika dostępny jest pod adresem `http://localhost:5173`.
-## Bezpieczeństwo i Hardening Chmury (Reguły NSG)
 
-Architektura sieciowa została zabezpieczona zgodnie z zasadą najmniejszych uprawnień (**Least Privilege**) w oparciu o trzy grupy zabezpieczeń sieciowych (NSG) przypisane do osobnych podsieci VNet (`10.0.0.0/16`).
+Aplikacja będzie dostępna lokalnie pod adresem `http://localhost:5173`, a API pod `http://localhost:8080/health`.
 
-| Warstwa / NSG | Podsieć (CIDR) | Kierunek | Priorytet | Nazwa reguły | Protokół / Porty | Źródło | Cel | Akcja |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Web (`nsg-web`)** | `snet-public-web` (`10.0.1.0/24`) | Inbound | `100` | `Allow-HTTP-HTTPS-Internet` | TCP `80, 443` | `Internet` | `*` | **Allow** |
-| **Web (`nsg-web`)** | `snet-public-web` (`10.0.1.0/24`) | Inbound | `200` | `Deny-Management-SSH-RDP` | TCP `22, 3389` | `*` | `*` | **Deny** |
-| **Web (`nsg-web`)** | `snet-public-web` (`10.0.1.0/24`) | Inbound | `4000` | `Deny-All-Other-Inbound` | `*` / `*` | `*` | `*` | **Deny** |
-| **Web (`nsg-web`)** | `snet-public-web` (`10.0.1.0/24`) | Outbound | `65000` | `AllowVnetOutBound` (domyślna Azure) | `*` / `*` | `VirtualNetwork` | `VirtualNetwork` | **Allow** |
-| **Web (`nsg-web`)** | `snet-public-web` (`10.0.1.0/24`) | Outbound | `65500` | `DenyAllOutBound` (domyślna Azure) | `*` / `*` | `*` | `*` | **Deny** |
-| **App (`nsg-app`)** | `snet-private-app` (`10.0.2.0/24`) | Inbound | `100` | `Allow-App-From-Web-Only` | TCP `8080` | `10.0.1.0/24` | `*` | **Allow** |
-| **App (`nsg-app`)** | `snet-private-app` (`10.0.2.0/24`) | Inbound | `200` | `Deny-Management-SSH-RDP` | TCP `22, 3389` | `*` | `*` | **Deny** |
-| **App (`nsg-app`)** | `snet-private-app` (`10.0.2.0/24`) | Inbound | `4000` | `Deny-All-Other-Inbound` | `*` / `*` | `*` | `*` | **Deny** |
-| **App (`nsg-app`)** | `snet-private-app` (`10.0.2.0/24`) | Outbound | `65000` | `AllowVnetOutBound` (domyślna Azure) | `*` / `*` | `VirtualNetwork` | `VirtualNetwork` | **Allow** |
-| **App (`nsg-app`)** | `snet-private-app` (`10.0.2.0/24`) | Outbound | `65500` | `DenyAllOutBound` (domyślna Azure) | `*` / `*` | `*` | `*` | **Deny** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Inbound | `100` | `Allow-DB-From-App-Only` | TCP `5432` | `10.0.2.0/24` | `*` | **Allow** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Inbound | `110` | `Allow-DB-Internal-Subnet` | `*` / `*` | `10.0.3.0/24` | `10.0.3.0/24` | **Allow** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Inbound | `120` | `Allow-Azure-LoadBalancer` | `*` / `*` | `AzureLoadBalancer` | `*` | **Allow** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Inbound | `200` | `Deny-Management-SSH-RDP` | TCP `22, 3389` | `*` | `*` | **Deny** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Inbound | `4000` | `Deny-Direct-From-Web-And-All` | `*` / `*` | `*` | `*` | **Deny** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Outbound | `65000` | `AllowVnetOutBound` (domyślna Azure) | `*` / `*` | `VirtualNetwork` | `VirtualNetwork` | **Allow** |
-| **Data (`nsg-db`)** | `snet-private-db` (`10.0.3.0/24`) | Outbound | `65500` | `DenyAllOutBound` (domyślna Azure) | `*` / `*` | `*` | `*` | **Deny** |
+---
 
-### Dodatkowe mechanizmy Hardeningu PaaS i HTTP
-- **Izolacja bazy danych:** `public_network_access_enabled = false` na Azure PostgreSQL Flexible Server oraz połączenie z backendu szyfrowane SSL (`DB_SSL=true`).
-- **Szyfrowanie w locie (TLS 1.2+):** Wymuszone `https_only = true` i `minimum_tls_version = "1.2"` na obu usługach Azure App Service (automatyczne przekierowanie `HTTP 80 -> HTTPS 443` kodem `301 Moved Permanently`).
-- **Ograniczenie powierzchni ataku:** Wyłączony dostęp `FTPS` (`ftps_state = "Disabled"`), zablokowane porty zarządcze `22` i `3389`, wyłączony nagłówek `X-Powered-By`, restrykcyjna polityka `CORS` ograniczona wyłącznie do domeny HTTPS frontendu oraz nagłówki bezpieczeństwa `Strict-Transport-Security`, `X-Content-Type-Options: nosniff` i `X-Frame-Options: DENY`.
+## 6. Bezpieczeństwo, Hardening, FinOps i Monitoring
 
-## Optymalizacja Kosztowa (FinOps) i Monitoring
+### Bezpieczeństwo (Hardening)
+* **Izolacja sieciowa:** Baza danych `psql-justdoit-prod2` posiada wyłączony dostęp publiczny (`public_network_access_enabled = false`) i akceptuje ruch wyłącznie z podsieci `snet-private-app` na porcie `5432`. Porty administracyjne `22` (SSH) oraz `3389` (RDP) są zablokowane w regułach NSG.
+* **Transport i nagłówki:** Wymuszone `https_only = true`, `minimum_tls_version = "1.2"`, wyłączone FTPS oraz nagłówki `Strict-Transport-Security`, `X-Content-Type-Options: nosniff` i `X-Frame-Options: DENY`.
+* **Brak sekretów w kodzie:** Wdrożenia GitHub Actions korzystają z federacji tożsamości **OIDC**, a każdy commit skanowany jest przez **TruffleHog** oraz **Trivy**.
 
-### 1. Kontrola kosztów i alerty budżetowe (FinOps)
-W celu ochrony budżetu subskrypcji studenckiej (*Azure for Students*) skonfigurowano miesięczny budżet kosztowy **`budget-justdoit-finops`** w usłudze **Azure Cost Management -> Budgets** z limitem bazowym **10.00 USD** (`Resets monthly`) oraz trzema progami alarmowymi (`Actual cost`) wysyłającymi powiadomienia e-mail:
+### Optymalizacja kosztowa (FinOps)
+W usłudze **Azure Cost Management -> Budgets** skonfigurowano miesięczny budżet **`budget-justdoit-finops`** z limitem **$10.00 USD** (`Resets monthly`) oraz powiadomieniami e-mail:
 
-| Typ warunku | Próg alarmowy | Kwota | Poziom | Procedura reakcji zespołu |
-| :--- | :--- | :--- | :--- | :--- |
-| `Actual cost` | **50%** | `$5` | Informacyjny | Bieżący przegląd zużycia zasobów w Cost Analysis |
-| `Actual cost` | **80%** | `$8` | Krytyczny | Audyt aktywnych zasobów (App Service B1, PostgreSQL B1ms) i wyłączenie środowisk testowych |
-| `Actual cost` | **100%** | `$10` | Natychmiastowy | Natychmiastowe zatrzymanie lub usunięcie zasobów (`terraform destroy`) |
-
-Dodatkowo warstwa Web (`app-justdoit-web-96157`) i App (`app-justdoit-api-96157`) współdzielą jeden plan `asp-justdoit-prod` (SKU `B1`), a baza PostgreSQL działa na najmniejszym profilu `B_Standard_B1ms`.
-
-### 2. Endpoint `/health` i sonda Azure App Service Health Check
-Backend udostępnia publiczny endpoint diagnostyczny **`GET /health`** (oraz alias `/api/health`), który przy każdym wywołaniu testuje połączenie z prywatną bazą PostgreSQL (`SELECT 1`):
-- **HTTP `200 OK`** – aplikacja i baza danych działają poprawnie:
-
-~~~json
-{
-  "status": "UP",
-  "service": "justdoit-backend",
-  "timestamp": "2026-11-24T17:30:00.000Z",
-  "database": "CONNECTED"
-}
-~~~
-
-- **HTTP `500 Internal Server Error`** – brak łączności z bazą (`"status": "DOWN"`, `"database": "DISCONNECTED"`).
-
-W konfiguracji Terraform dla usługi `app-justdoit-api-96157` podpięto automatyczną sondę **App Service Health Check** (`health_check_path = "/health"`, `health_check_eviction_time_in_min = 2`), która cyklicznie monitoruje żywotność instancji.
-
-### 3. Centralne Logowanie (Cloud Logging) i Dashboard Monitoringu
-- **Log Analytics Workspace (`law-justdoit-prod`):** centralne zbieranie logów (retencja 30 dni) bez potrzeby łączenia się po SSH. Za pomocą `azurerm_monitor_diagnostic_setting` przekierowano strumienie `AppServiceConsoleLogs` (ustrukturyzowane logi JSON `stdout`/`stderr` z Expressa), `AppServiceHTTPLogs`, `AppServiceAppLogs` oraz logi bazy `PostgreSQLLogs`.
-- **Application Insights (`appi-justdoit-prod`):** automatyczna telemetria Node.js zbierająca liczbę żądań HTTP z podziałem na kody statusu (`2xx`, `4xx`, `5xx`), średnie opóźnienie API (*Response Time* w ms) oraz ewentualne wyjątki.
-- **Dashboard (`JustDoIt-Monitoring-Dashboard`):** widok w czasie rzeczywistym w Azure Portal agregujący 4 kluczowe metryki: **Liczba żądań HTTP (2xx / 4xx / 5xx)**, **Średni czas odpowiedzi API (ms)**, **Zużycie procesora CPU (%)** oraz **Zużycie pamięci RAM (%)**.
-
-## Testy Integracyjne API i Automatyczne Testy E2E
-
-Jakość aplikacji weryfikowana jest na dwóch najwyższych poziomach piramidy testów w wydzielonym katalogu `tests/`:
-
-| Poziom testów | Narzędzia | Plik źródłowy | Zakres weryfikacji |
+| Typ warunku | Próg alarmowy | Kwota | Procedura reakcji |
 | :--- | :--- | :--- | :--- |
-| **Testy Integracyjne REST API** | Vitest + Supertest | `tests/api.test.js` | Statusy HTTP (`200`, `201`, `404`), nagłówki `application/json`, kontrakt JSON, zapis i usuwanie zadań w PostgreSQL (`/health`, `/api/tasks`) |
-| **Testy End-to-End (E2E UI)** | Playwright (Chromium Headless) | `tests/e2e.spec.js` | Załadowanie strony HTTPS, wypełnienie formularza i dodanie zadania, weryfikacja na liście UI oraz trwałość rekordu po przeładowaniu strony |
+| `Actual cost` | **50%** | `$5` | Przegląd zużycia zasobów w Cost Analysis |
+| `Actual cost` | **80%** | `$8` | Audyt aktywnych zasobów (`B1` / `B1ms`) i wygaszenie środowisk testowych |
+| `Actual cost` | **100%** | `$10` | Natychmiastowe zatrzymanie lub usunięcie zasobów (`terraform destroy`) |
 
-### 1. Lokalne uruchomienie testów
-Wymagane jest środowisko Node.js 22+ oraz instalacja zależności w katalogu `tests/`:
+### Monitoring (Observability)
+* **Health Check:** Endpoint `GET /health` podpięty pod sondę **Azure App Service Health Check** (`health_check_path = "/health"`).
+* **Centralne logi:** `law-justdoit-prod` (Log Analytics, retencja 30 dni) zbiera `AppServiceConsoleLogs`, `AppServiceHTTPLogs`, `AppServiceAppLogs` oraz `PostgreSQLLogs`.
+* **Dashboard:** `appi-justdoit-prod` oraz dashboard Azure Portal wizualizują w czasie rzeczywistym liczbę żądań HTTP (`2xx/4xx/5xx`), średni czas odpowiedzi API (ms), zużycie CPU (%) i RAM (%).
 
-~~~bash
+---
+
+## 7. Testy automatyczne (API + E2E) i CI/CD
+
+Jakość kodu weryfikowana jest lokalnie oraz w potoku `.github/workflows/deploy.yml` po każdym wdrożeniu na gałąź `main` (job **`e2e-tests`** w trybie **Headless**):
+
+```bash
 cd tests
 npm install
 npx playwright install chromium
-~~~
 
-Uruchomienie testów przeciwko żywemu środowisku w chmurze Azure (lub lokalnemu):
+# Testy integracyjne REST API i edge cases (Supertest + Vitest)
+LIVE_API_URL="https://app-justdoit-api-96157.azurewebsites.net" npm run test:api
 
-~~~bash
-# Testy integracyjne REST API (Supertest)
-LIVE_API_URL="https://<TWOJ_BACKEND>.azurewebsites.net" npm run test:api
-
-# Testy E2E UI w trybie Headless (Playwright)
-LIVE_APP_URL="https://<TWOJ_FRONTEND>.azurewebsites.net" \
-LIVE_API_URL="https://<TWOJ_BACKEND>.azurewebsites.net" \
+# Testy End-to-End UI w trybie Headless (Playwright)
+LIVE_APP_URL="https://app-justdoit-web-96157.azurewebsites.net" \
+LIVE_API_URL="https://app-justdoit-api-96157.azurewebsites.net" \
 npm run test:e2e
 
-# Podgląd wygenerowanego raportu HTML Playwright
+# Podglad raportu HTML
 npm run test:report
-~~~
+```
 
-### 2. Automatyzacja w CI/CD (GitHub Actions) oraz interpretacja wyników
-W potoku `.github/workflows/deploy.yml` zdefiniowano zadanie **`e2e-tests`** (`needs: [live-healthcheck]`), które uruchamia się automatycznie po każdym wdrożeniu na gałąź `main` w trybie bezgłowym (**Headless**):
-- **Status zielony (`Passed`):** wszystkie asercje REST API (`api.test.js`) oraz ścieżki użytkownika UI (`e2e.spec.js`) zakończyły się sukcesem — wdrożona wersja produkcyjna poprawnie komunikuje się z prywatną bazą PostgreSQL.
-- **Status czerwony (`Failed`) i diagnostyka:** potok zatrzymuje się z błędem i sygnalizuje regresję. Dzięki konfiguracji Playwright (`screenshot: 'only-on-failure'`, `video: 'retain-on-failure'`, `trace: 'retain-on-failure'`) oraz krokowi `actions/upload-artifact@v4` (`if: always()`), w sekcji **Artifacts** przebiegu GitHub Actions zawsze dostępna jest paczka **`playwright-report`** zawierająca raport HTML, a w przypadku błędu również zrzut ekranu z momentu awarii, nagranie wideo i plik trace.
+W przypadku błędu w CI/CD Playwright automatycznie zapisuje zrzuty ekranu, nagrania wideo i pliki trace publikowane w sekcji **Artifacts** (`playwright-report`).
+
+---
+
+## 8. Struktura repozytorium
+
+```text
+merito-pz-justdoit-app/
+├── .github/workflows/      # Potoki CI/CD (TruffleHog, Trivy, OIDC Deploy, E2E)
+├── backend/                # REST API (Node.js 22 LTS + Express + PostgreSQL)
+├── frontend/               # Aplikacja SPA (React + Vite + edge-guard.js)
+├── config/terraform/       # Infrastruktura jako kod (IaC dla Microsoft Azure)
+├── tests/                  # Testy integracyjne (Supertest) i E2E (Playwright)
+├── .env.example            # Skonsolidowany szablon zmiennych srodowiskowych
+├── .gitignore              # Reguly wykluczen (Clean Repository)
+└── README.md               # Kompleksowa dokumentacja i diagram Mermaid.js
+```
